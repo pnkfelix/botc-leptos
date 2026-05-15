@@ -27,6 +27,11 @@ pub struct Seat {
     /// The role this seat drew from the bag. `None` until distribution.
     pub role: Option<&'static dyn Role>,
     pub alive: bool,
+    /// True once this seat has been *executed* (by a vote or any other
+    /// effect). Tracked separately from `alive` because being executed is
+    /// its own event — roles like the Undertaker and Saint care about who
+    /// was executed, not merely who died.
+    pub executed: bool,
     /// A dead player keeps one "ghost vote" they may spend once.
     pub ghost_vote_used: bool,
     /// Reminder tokens parked on this seat — just free text for scaffolding,
@@ -81,6 +86,11 @@ pub struct Game {
     pub phase: Phase,
     pub seats: Vec<Seat>,
     pub nomination: Option<Nomination>,
+    /// Seat index currently "on the block" this Day — the candidate a
+    /// successful vote put up for execution. Being on the block does NOT
+    /// kill: the storyteller still has to actually execute (see `execute`).
+    /// Cleared when the Day ends.
+    pub on_block: Option<usize>,
     /// Human-readable history, newest last. Pure scaffolding aid.
     pub log: Vec<String>,
 }
@@ -91,6 +101,7 @@ impl Game {
             phase: Phase::Bag,
             seats: Vec::new(),
             nomination: None,
+            on_block: None,
             log: vec!["Game created — build the bag.".into()],
         }
     }
@@ -114,6 +125,7 @@ impl Game {
                 name,
                 role: None,
                 alive: true,
+                executed: false,
                 ghost_vote_used: false,
                 reminders: Vec::new(),
             })
@@ -209,6 +221,7 @@ impl Game {
             Phase::Night(n) => Phase::Day(n),
             Phase::Day(n) => {
                 self.nomination = None;
+                self.on_block = None;
                 Phase::Night(n + 1)
             }
             _ => Phase::Night(1),
@@ -248,16 +261,46 @@ impl Game {
         }
     }
 
-    /// Close the current nomination. If `execute`, the nominee dies.
-    pub fn resolve_nomination(&mut self, execute: bool) {
+    /// Close the current nomination. If `to_block`, the nominee goes on the
+    /// block (replacing whoever was there). This does NOT kill anyone — see
+    /// `execute`.
+    ///
+    /// Real rule: a nominee only takes the block with *strictly more* votes
+    /// than the current block-holder, and a tie clears the block. That
+    /// comparison is left to storyteller judgement here (the tally is shown).
+    pub fn resolve_nomination(&mut self, to_block: bool) {
         let Some(nom) = self.nomination.take() else {
             return;
         };
-        if execute {
-            self.set_alive(nom.nominee, false);
-            self.log(format!("{} executed.", self.seat_name(nom.nominee)));
+        if to_block {
+            self.on_block = Some(nom.nominee);
+            self.log(format!("{} is on the block.", self.seat_name(nom.nominee)));
         } else {
-            self.log("Nomination closed — no execution.".to_string());
+            self.log("Nomination closed — block unchanged.".to_string());
         }
+    }
+
+    /// Execute a seat. Deliberately distinct from a plain death/kill:
+    ///
+    /// - Many things besides a vote cause executions (the Virgin, etc.), so
+    ///   this isn't tied to nominations.
+    /// - Other roles care specifically about being *executed* (Undertaker
+    ///   learns the executed player's role; the Saint loses the game), so
+    ///   `executed` is recorded separately from `alive`.
+    ///
+    /// An execution normally kills, so this also clears `alive` — the
+    /// storyteller can revive afterwards to model a prevented execution.
+    /// Only one execution should happen per Day; that limit is left to
+    /// storyteller judgement.
+    pub fn execute(&mut self, seat: usize) {
+        let name = self.seat_name(seat);
+        if let Some(s) = self.seats.get_mut(seat) {
+            s.executed = true;
+            s.alive = false;
+        }
+        if self.on_block == Some(seat) {
+            self.on_block = None;
+        }
+        self.log(format!("{name} was executed."));
     }
 }

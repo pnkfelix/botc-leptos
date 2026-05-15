@@ -225,13 +225,21 @@ fn Grimoire(game: RwSignal<Game>) -> impl IntoView {
                     };
                     let role = s.role.map(|r| r.name()).unwrap_or("—");
                     let alive = s.alive;
+                    let on_block = g.on_block == Some(i);
+                    let state = if !alive {
+                        if s.executed { "executed" } else { "dead" }
+                    } else if on_block {
+                        "alive · ON BLOCK"
+                    } else {
+                        "alive"
+                    };
                     let reminders = s.reminders.clone();
                     view! {
                         <tr class=if alive { "" } else { "dead" }>
                             <td>{i}</td>
                             <td title=neighbours>{s.name.clone()}</td>
                             <td>{role}</td>
-                            <td>{if alive { "alive" } else { "dead" }}</td>
+                            <td>{state}</td>
                             <td>
                                 {reminders.into_iter().enumerate().map(|(ri, txt)| {
                                     view! {
@@ -248,6 +256,10 @@ fn Grimoire(game: RwSignal<Game>) -> impl IntoView {
                                 <button on:click=move |_| {
                                     game.update(|g| g.set_alive(i, !alive))
                                 }>{if alive { "kill" } else { "revive" }}</button>
+                                <button
+                                    title="Execute (vote, Virgin, …) — distinct from a plain kill"
+                                    on:click=move |_| game.update(|g| g.execute(i))
+                                >"execute"</button>
                                 <button on:click=move |_| {
                                     if let Some(t) = prompt("Reminder token text:") {
                                         game.update(|g| g.add_reminder(i, t));
@@ -292,6 +304,15 @@ fn DayPanel(game: RwSignal<Game>) -> impl IntoView {
     view! {
         <section class="panel">
             <h3>{move || game.with(|g| g.phase.label())}</h3>
+            <p class="hint">
+                {move || game.with(|g| match g.on_block {
+                    Some(i) => format!(
+                        "On the block: {} — use that seat's “execute” to carry it out.",
+                        g.seats[i].name,
+                    ),
+                    None => "Nobody is on the block.".to_string(),
+                })}
+            </p>
             <Grimoire game=game />
 
             <div class="vote-box">
@@ -373,11 +394,12 @@ fn VoteTally(game: RwSignal<Game>) -> impl IntoView {
                         }).collect_view()
                 })}
             </div>
-            <button on:click=move |_| game.update(|g| g.resolve_nomination(true))>
-                "Execute"
-            </button>
+            <button
+                title="A successful vote only puts them up for execution"
+                on:click=move |_| game.update(|g| g.resolve_nomination(true))
+            >"Put on the block"</button>
             <button on:click=move |_| game.update(|g| g.resolve_nomination(false))>
-                "Close (no execution)"
+                "Close (block unchanged)"
             </button>
         </div>
     }
