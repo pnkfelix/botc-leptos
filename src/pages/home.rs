@@ -1,4 +1,4 @@
-use crate::components::bag_builder::BagBuilder;
+use crate::components::game::GameApp;
 use leptos::prelude::*;
 
 /// Default Home Page
@@ -20,7 +20,7 @@ pub fn Home() -> impl IntoView {
                 </ul>
             }
         }>
-            <BagBuilder />
+            <GameApp />
         </ErrorBoundary>
     }
 }

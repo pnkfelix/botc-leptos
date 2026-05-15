@@ -21,7 +21,7 @@ fn parse_token_id(ev: &DragEvent) -> Option<TokenId> {
 /// `prefer_in_bag` is true for the "in bag & in play" zone, false for "in
 /// play, not in bag"; a role whose `InPlayRouting` settles the matter wins
 /// over the preference (e.g. the Drunk is always `PlayNotBag`).
-fn in_play_slot(role: Role, prefer_in_bag: bool) -> Slot {
+fn in_play_slot(role: &dyn Role, prefer_in_bag: bool) -> Slot {
     match role.in_play_routing() {
         InPlayRouting::ImpliesInBag => Slot::BagAndPlay,
         InPlayRouting::ImpliesNotInBag => Slot::PlayNotBag,
@@ -36,17 +36,15 @@ fn in_play_slot(role: Role, prefer_in_bag: bool) -> Slot {
 }
 
 // Per-zone drop resolvers (named `fn` items so they coerce cleanly to the
-// `fn(Role) -> Slot` prop type).
-fn resolve_bag_only(_: Role) -> Slot { Slot::BagOnly }
-fn resolve_bag_not_play(_: Role) -> Slot { Slot::BagNotPlay }
-fn resolve_bluffs(_: Role) -> Slot { Slot::Bluffs }
-fn resolve_bag_and_play(role: Role) -> Slot { in_play_slot(role, true) }
-fn resolve_play_not_bag(role: Role) -> Slot { in_play_slot(role, false) }
+// `fn(&'static dyn Role) -> Slot` prop type).
+fn resolve_bag_only(_: &'static dyn Role) -> Slot { Slot::BagOnly }
+fn resolve_bag_not_play(_: &'static dyn Role) -> Slot { Slot::BagNotPlay }
+fn resolve_bluffs(_: &'static dyn Role) -> Slot { Slot::Bluffs }
+fn resolve_bag_and_play(role: &'static dyn Role) -> Slot { in_play_slot(role, true) }
+fn resolve_play_not_bag(role: &'static dyn Role) -> Slot { in_play_slot(role, false) }
 
 #[component]
-pub fn BagBuilder() -> impl IntoView {
-    let constraints = RwSignal::new(Constraints::initial());
-
+pub fn BagBuilder(constraints: RwSignal<Constraints>) -> impl IntoView {
     view! {
         <div class="bag-builder">
             <h2>"Trouble Brewing — Bag Builder"</h2>
@@ -115,7 +113,10 @@ pub fn BagBuilder() -> impl IntoView {
 
 /// Sorted (TokenId, Role) snapshot of a slot's contents so display order is
 /// stable across moves.
-fn slot_snapshot(constraints: RwSignal<Constraints>, slot: Slot) -> Vec<(TokenId, Role)> {
+fn slot_snapshot(
+    constraints: RwSignal<Constraints>,
+    slot: Slot,
+) -> Vec<(TokenId, &'static dyn Role)> {
     constraints.with(|c| {
         let mut tokens: Vec<_> = c.slot(slot).iter().map(|t| (t.id(), t.role())).collect();
         tokens.sort_by_key(|(id, _)| *id);
@@ -156,7 +157,7 @@ fn Palette(constraints: RwSignal<Constraints>) -> impl IntoView {
 }
 
 #[component]
-fn PaletteChip(id: TokenId, role: Role) -> impl IntoView {
+fn PaletteChip(id: TokenId, role: &'static dyn Role) -> impl IntoView {
     view! {
         <div
             class=format!("role-chip role-chip-{}", role.team().css_class())
@@ -183,7 +184,7 @@ fn ZoneChips(
     show: Slot,
     /// Slot a dropped role resolves to — usually `show`, but the in-play zones
     /// remap per the role's `InPlayRouting` (so the Drunk can't sit "in bag").
-    resolve: fn(Role) -> Slot,
+    resolve: fn(&'static dyn Role) -> Slot,
     constraints: RwSignal<Constraints>,
 ) -> impl IntoView {
     let dragging = RwSignal::new(false);
@@ -231,7 +232,7 @@ fn ZoneChips(
 #[component]
 fn RemovableChip(
     id: TokenId,
-    role: Role,
+    role: &'static dyn Role,
     constraints: RwSignal<Constraints>,
 ) -> impl IntoView {
     view! {

@@ -223,3 +223,55 @@ h1, h2, h3, h4 {
   background: rgba(37, 99, 235, 0.04);
 }
 .zone-inbag.zone-active { border-color: #1d4ed8; }
+
+/* ===== Game scaffold (deliberately plain) ============================ */
+
+.game { max-width: 1100px; margin: 0 auto; }
+
+.game-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #f0f0f3;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+.game-bar span { color: #2563eb; font-weight: 600; }
+.game-bar button { margin-left: auto; }
+
+.panel { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; }
+.panel h3 { text-align: left; }
+.step-nav { margin-top: 1rem; }
+
+/* selectable name / vote pills */
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.chip {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #888;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+}
+.chip.on { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+
+.seats { padding-left: 1.5rem; }
+.seats li { margin: 0.2rem 0; }
+.seat-name { display: inline-block; min-width: 7rem; }
+
+.grid { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
+.grid td, .grid th { border: 1px solid #ddd; padding: 0.3rem 0.5rem; text-align: left; }
+.grimoire tr.dead { color: #999; text-decoration: line-through; }
+.rem {
+  display: inline-block;
+  background: #fde68a;
+  border-radius: 10px;
+  padding: 0 0.3rem;
+  margin: 0 0.2rem 0.2rem 0;
+}
+
+.vote-box { margin: 1rem 0; padding: 0.75rem; background: #f7f7f9; border-radius: 8px; }
+.nominate, .tally { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+
+.log { margin-top: 1rem; font-size: 0.85rem; color: #444; }

@@ -5,6 +5,7 @@ use leptos_router::{components::*, path};
 // Modules
 mod components;
 mod constraints;
+mod game;
 mod pages;
 mod roles;
 

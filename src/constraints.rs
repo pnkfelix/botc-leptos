@@ -1,4 +1,4 @@
-use crate::roles::Role;
+use crate::roles::{self, Role};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TokenId(pub u32);
@@ -12,18 +12,20 @@ impl TokenId {
 /// A role token that exists in exactly one slot at a time. Deliberately not
 /// `Clone` and not `Copy` so the borrow checker rules out duplication: moving
 /// from one slot to another goes through `&mut Constraints`, which forces the
-/// caller to take the token by value.
-#[derive(Debug, PartialEq, Eq)]
+/// caller to take the token by value. The `role` it carries is a
+/// `&'static dyn Role` — a cheap `Copy` handle, since every role is a
+/// zero-sized struct with a `'static` instance in `roles::ALL`.
+#[derive(Debug)]
 pub struct RoleToken {
     id: TokenId,
-    role: Role,
+    role: &'static dyn Role,
 }
 
 impl RoleToken {
     pub fn id(&self) -> TokenId {
         self.id
     }
-    pub fn role(&self) -> Role {
+    pub fn role(&self) -> &'static dyn Role {
         self.role
     }
 }
@@ -73,7 +75,7 @@ pub struct Constraints {
 
 impl Constraints {
     pub fn initial() -> Self {
-        let palette = Role::ALL
+        let palette = roles::ALL
             .iter()
             .copied()
             .enumerate()
@@ -101,6 +103,17 @@ impl Constraints {
             Slot::PlayNotBag => &self.play_not_bag,
             Slot::Bluffs => &self.bluffs,
         }
+    }
+
+    /// Every role whose token is actually in the bag (so it can be dealt to a
+    /// player at distribution): the three in-bag slots. Order is stable
+    /// (slot order, then placement order within a slot).
+    pub fn in_bag_roles(&self) -> Vec<&'static dyn Role> {
+        [Slot::BagOnly, Slot::BagAndPlay, Slot::BagNotPlay]
+            .iter()
+            .flat_map(|&s| self.slot(s).iter())
+            .map(|t| t.role())
+            .collect()
     }
 
     pub fn token(&self, id: TokenId) -> Option<&RoleToken> {
